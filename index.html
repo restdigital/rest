@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>rest.</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#000;color:#8a8a8a;font:13px ui-monospace,Consolas,Menlo,monospace;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px}
+canvas{display:block;width:min(1100px,100%);height:clamp(260px,52vh,440px);touch-action:pan-y}
+nav{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:center}
+a{color:#cfcfcf;text-decoration:none}a:hover{color:#fff;text-decoration:underline}
+</style>
+</head>
+<body>
+<canvas id="cv" role="img" aria-label="rest."></canvas>
+<nav><a href="https://github.com/restdot">github.com/restdot</a><a href="https://x.com/restdigitalx">@restdigitalx</a><span>Discord: Real Intelligence</span></nav>
+<script>
+const CODE=`import { agent } from "rest"; const skills = ["clearmind","design","publication-check"]; export async function run(task){ const ctx = await load(task); if(!ctx) throw new Error("missing context"); const plan = agent.plan(ctx); for (const step of plan.steps){ await step.run(); } return plan.verify(); } class Memory { constructor(){ this.items = new Map(); } handoff(id){ return this.items.get(id) ?? null; } } const open = true; // skills agents automations `.replace(/\s+/g,'');
+const GL="{}<>/\\;:=+-*0123456789abcdefxyz#$%&()[]";
+const SN=CODE.length;
+/* ---------- moteur ---------- */
+/* Une image par rafraîchissement d'écran, caractères pré-dessinés : ils glissent au sous-pixel, sans saut. */
+const CFG={drift:9,base:.062,glowR:115,glow:.16,wave:.28,thick:32,lift:2.5,sig:36,push:18,k:.046,d:.858,follow:.2,fade:.052};
+function atlas(){const chars=[...new Set(CODE+GL)],a=document.createElement('canvas');a.width=chars.length*16;a.height=26;const g=a.getContext('2d');g.font='18px monospace';g.textBaseline='top';g.fillStyle='#fff';const at={};chars.forEach((c,k)=>{g.fillText(c,k*16+2,2);at[c]=k*16});return{a,at}}
+function engine(cv){
+ const W=cv.clientWidth,H=cv.clientHeight,dpr=2;cv.width=W*dpr;cv.height=H*dpr;const x=cv.getContext('2d');
+ const cw=6,ch=9,cols=Math.ceil(W/cw),rows=Math.ceil(H/ch),N=cols*rows,A=atlas();
+ const o=document.createElement('canvas');o.width=W;o.height=H;const g=o.getContext('2d');let fs=100;g.font=`800 ${fs}px Helvetica,Arial,sans-serif`;fs=Math.min(fs*W*.74/g.measureText('rest.').width,H*.9);g.font=`800 ${fs}px Helvetica,Arial,sans-serif`;g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText('rest.',W/2,H/2+fs*.04);
+ const d=g.getImageData(0,0,W,H).data,on=new Uint8Array(N);for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)on[r*cols+c]=d[(((r*ch+ch/2)|0)*W+((c*cw+cw/2)|0))*4+3]>128?1:0;
+ const m={x:W/2,y:H/2},tm={x:W/2,y:H/2},vx=new Float32Array(N),vy=new Float32Array(N),ox=new Float32Array(N),oy=new Float32Array(N);
+ let hv=0,inside=false,t=0,pointer=null,waves=[],last=null,id=0;
+ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const WSPEED=135,life=(Math.hypot(W,H)+CFG.thick)/WSPEED;
+ const code=i=>CODE[((i%SN)+SN)%SN];
+ const put=(c,px,py,al)=>{x.globalAlpha=al<0?0:al>1?1:al;x.drawImage(A.a,A.at[c],0,16,26,px*dpr-2,py*dpr-2,16,26)};
+ const move=e=>{const b=cv.getBoundingClientRect();tm.x=(e.clientX-b.left)*W/b.width;tm.y=(e.clientY-b.top)*H/b.height;inside=tm.x>=0&&tm.x<W&&tm.y>=0&&tm.y<H};
+ cv.onpointermove=e=>{if(e.pointerType!=='touch')move(e)};
+ cv.onpointerleave=()=>{inside=false};
+ cv.onpointerdown=e=>{if(e.button!==0||pointer!==null||calm)return;move(e);pointer=e.pointerId;cv.setPointerCapture(e.pointerId);waves.push({t,x:tm.x,y:tm.y})};
+ cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{if(e.pointerId===pointer)pointer=null};
+ function update(dt){
+  const n=dt/.024;t+=dt;
+  const f=1-Math.pow(1-CFG.follow,n);m.x+=(tm.x-m.x)*f;m.y+=(tm.y-m.y)*f;
+  hv+=((inside?1:0)-hv)*(1-Math.pow(1-CFG.fade,n));
+  if(pointer!==null&&(!waves.length||t-waves[waves.length-1].t>=.95))waves.push({t,x:tm.x,y:tm.y});
+  waves=waves.filter(w=>t-w.t<life);
+  /* ressort du mot, calculé par petits pas pour rester régulier à 60 comme à 144 images par seconde */
+  const sub=Math.ceil(dt/.006),h=dt/sub,w2=CFG.k/(.024*.024),damp=Math.exp(Math.log(CFG.d)*h/.024);
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const i=r*cols+c;if(!on[i])continue;
+   const dx=c*cw-m.x,dy=r*ch-m.y,dist=Math.hypot(dx,dy)||1,p=Math.exp(-dist*dist/(2*CFG.sig*CFG.sig))*hv*CFG.push,tx=dx/dist*p,ty=dy/dist*p*.9;
+   for(let k=0;k<sub;k++){vx[i]=(vx[i]+(tx-ox[i])*w2*h)*damp;vy[i]=(vy[i]+(ty-oy[i])*w2*h)*damp;ox[i]+=vx[i]*h;oy[i]+=vy[i]*h}}
+ }
+ /* fond pré-dessiné en une bande qui boucle : une seule image à faire glisser */
+ const layer=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')]};
+ const TAU=2*Math.PI,warpX=(j,r)=>2.4*Math.sin(r*.42+TAU*3*(j%SN)/SN),warpY=(j,r)=>3.4*Math.sin(TAU*9*(j%SN)/SN+r*.33);
+ const band=(j,r)=>{const v=(((j%SN)*cw+r*ch*1.35+22*Math.sin(r*.23)+18)%132+132)%132;if(v>=64)return 0;const e=Math.min(1,v/24,(64-v)/24);return e*e*(3-2*e)};
+ const level=(j,r)=>CFG.base*band(j,r);
+ const [strip,sg]=layer((SN+cols+1)*cw*dpr,cv.height);
+ for(let r=0;r<rows;r++)for(let j=0;j<SN+cols+1;j++){const k=r*cols+j;sg.globalAlpha=level(j,r);sg.drawImage(A.a,A.at[code(k)],0,16,26,(j*cw+warpX(j,r))*dpr-2,(r*ch+warpY(j,r))*dpr-2,16,26)}
+ const [mask,mg]=layer(cv.width,cv.height);mg.fillStyle='#000';
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)if(on[r*cols+c])mg.fillRect(c*cw*dpr,r*ch*dpr,cw*dpr,ch*dpr);
+ const shade=new Float32Array(N).fill(1);
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)if(on[r*cols+c])for(let b=-2;b<=2;b++)for(let a=-3;a<=3;a++){const rr=r+b,cc=c+a;if(rr<0||rr>=rows||cc<0||cc>=cols)continue;
+  const v=Math.abs(a)<=2&&Math.abs(b)<=1?0:.45,i=rr*cols+cc;if(v<shade[i])shade[i]=v}
+ const [edge,eg]=layer(cv.width,cv.height);
+ for(const[x0,y0,x1,y1]of[[0,0,110,0],[W,0,W-110,0],[0,0,0,70],[0,H,0,H-70]]){const gr=eg.createLinearGradient(x0*dpr,y0*dpr,x1*dpr,y1*dpr);gr.addColorStop(0,'#000');gr.addColorStop(1,'rgba(0,0,0,0)');eg.fillStyle=gr;eg.fillRect(0,0,cv.width,cv.height)}
+ function draw(){
+  x.globalAlpha=1;x.fillStyle='#000';x.fillRect(0,0,cv.width,cv.height);
+  const radii=waves.map(w=>({R:(t-w.t)*WSPEED,x:w.x,y:w.y}));
+  const crestAt=(px,py)=>{let k=0;if(!radii.length)return 0;for(const{R,x:ox0,y:oy0}of radii){const dist=Math.hypot(px+cw/2-ox0,py+ch/2-oy0),c=Math.max(0,Math.cos(Math.PI*.5*Math.min(1,Math.abs(dist-R)/CFG.thick)));k=Math.max(k,c*c*Math.min(1,R/24)*Math.exp(-R/900))}return k};
+  const sh=calm?0:(t*CFG.drift)%(SN*cw),n=Math.floor(sh/cw),fr=sh/cw-n;
+  x.drawImage(strip,-sh*dpr,0);
+  /* seules les cases touchées par la souris ou par l'onde sont redessinées */
+  if(hv>.01||radii.length)for(let r=0;r<rows;r++)for(let c=0;c<=cols;c++){const px=(c-fr)*cw,py=r*ch;
+   const near=Math.max(0,1-Math.hypot(px-m.x,py-m.y)/CFG.glowR),g=CFG.glow*hv*near*near,k=crestAt(px,py)*(c<cols?shade[r*cols+c]:1);
+   if(g<.004&&k<.01)continue;
+   const col=c+n,j=r*cols+col%SN;
+   const qx=px+warpX(j,r),qy=py+warpY(j,r);
+   if(k<.01){put(code(j),qx,qy,g);continue}
+   x.globalAlpha=1;x.fillRect(qx*dpr,qy*dpr,cw*dpr,ch*dpr);
+   const u=Math.max(0,Math.min(1,(k-.15)/.5)),mix=u*u*(3-2*u),al=level(col,r)+g+CFG.wave*k;
+   put(code(j),qx,qy-k*CFG.lift,al*(1-mix));if(mix>0)put(GL[(Math.imul(j,0x9E3779B1)>>>16)%GL.length],qx,qy-k*CFG.lift,al*mix)}
+  x.globalAlpha=1;
+  x.drawImage(edge,0,0);x.drawImage(mask,0,0);
+  /* mot : au premier plan ; l'onde qui passe derrière le fait juste trembler */
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const i=r*cols+c;if(!on[i])continue;put(code(i),c*cw+ox[i],r*ch+oy[i],.96)}
+ }
+ function loop(now){const dt=last===null?.016:Math.min(.05,(now-last)/1000);last=now;if(!calm)update(dt);draw();id=requestAnimationFrame(loop)}
+ id=requestAnimationFrame(loop);return()=>cancelAnimationFrame(id)}
+const cv=document.getElementById('cv');
+let stop=engine(cv),width=cv.clientWidth,timer;
+addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>{if(cv.clientWidth!==width){width=cv.clientWidth;stop();stop=engine(cv)}},200)});
+</script>
+</body>
+</html>
