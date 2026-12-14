@@ -15,7 +15,7 @@ a{color:#cfcfcf;text-decoration:none}a:hover{color:#fff;text-decoration:underlin
 </head>
 <body>
 <canvas id="cv" role="img" aria-label="rest."></canvas>
-<nav><a href="https://github.com/restdot">github.com/restdot</a><a href="https://x.com/restdigitalx">@restdigitalx</a><a href="https://discord.gg/TnNQnZAJxT">Discord</a></nav>
+<nav><a href="https://github.com/restdigital">github.com/restdigital</a><a href="https://x.com/restdigitalx">@restdigitalx</a><a href="https://discord.gg/TnNQnZAJxT">Discord</a></nav>
 <script>
 const CODE=`import { agent } from "rest"; const skills = ["clearmind","design","publication-check"]; export async function run(task){ const ctx = await load(task); if(!ctx) throw new Error("missing context"); const plan = agent.plan(ctx); for (const step of plan.steps){ await step.run(); } return plan.verify(); } class Memory { constructor(){ this.items = new Map(); } handoff(id){ return this.items.get(id) ?? null; } } const open = true; // skills agents automations `.replace(/\s+/g,'');
 const GL="{}<>/\\;:=+-*0123456789abcdefxyz#$%&()[]";
